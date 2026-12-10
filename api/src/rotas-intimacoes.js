@@ -1,4 +1,5 @@
 // Rotas das OABs monitoradas e das intimações do DJEN. Conteúdo jurídico: a secretaria não acessa.
+import { padronizarOab } from './oab.js';
 import { linha, linhas, query, transacao } from './db.js';
 import { falha, texto, inteiro, booleano, data } from './http.js';
 import { exigirJuridico, exigirAdvogado, exigirMembro } from './auth.js';
@@ -80,7 +81,7 @@ export async function rotasIntimacoes(req, caminho, corpo, u, params) {
   if (caminho.startsWith('/api/oabs') && m !== 'GET') exigirAdvogado(u);
   if (caminho === '/api/oabs' && m === 'POST') {
     // aceita "123456/SP", "SP123456" ou { numero, uf }
-    const bruto = String(corpo.oab || '').toUpperCase();
+    const bruto = padronizarOab(String(corpo.oab || '')).toUpperCase();
     const numero = soDigitos(corpo.numero ?? bruto).replace(/^0+/, '');
     const uf = String(corpo.uf || bruto.replace(/[^A-Z]/g, '')).toUpperCase();
     if (!numero || numero.length > 7 || !UFS.has(uf)) falha(400, 'Informe a OAB como número e UF (ex.: 123456/SP).');

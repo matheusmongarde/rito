@@ -170,6 +170,7 @@ export function PaginaPecas({ sessao, buscaGlobal, inicial = 'pecas' }: { sessao
         config={config.config}
         padrao={config.padrao}
         podeFormatar={sessao.permissoes.admin}
+        oabCadastrada={sessao.usuario.oab ? padronizarCampo('advogado.oab', sessao.usuario.oab) : null}
         onVoltar={() => { abrir(null); carregar(); }}
         onArquivada={() => { abrir(null); carregar(); }}
         onFormatoSalvo={(c) => setConfig((v) => (v ? { ...v, config: c } : v))}
@@ -253,6 +254,8 @@ const ZOOMS = [0.75, 0.9, 1, 1.1, 1.25, 1.5];
 
 function Editor(props: {
   id: number; config: ConfigPecas; padrao: ConfigPecas; podeFormatar: boolean;
+  /** OAB de quem está escrevendo (Minha conta), já no padrão número/UF: o campo da OAB oferece "Usar OAB cadastrada" */
+  oabCadastrada: string | null;
   onVoltar: () => void; onArquivada: () => void; onFormatoSalvo: (c: ConfigPecas) => void;
 }) {
   const { id, onVoltar, onArquivada } = props;
@@ -767,6 +770,7 @@ function Editor(props: {
                   onAplicarTodos={preencherVarios}
                   onIr={irAoCampo}
                   onPreencherDoProcesso={() => void preencherDeNovo()}
+                  oabCadastrada={props.oabCadastrada}
                 />
               )}
               {aba === 'leis' && (
@@ -832,14 +836,39 @@ function Editor(props: {
           y={campoAberto.y}
           onAplicar={(v) => preencherCampo(campoAberto.chave, v)}
           onFechar={() => setCampoAberto(null)}
+          oabCadastrada={props.oabCadastrada}
         />
       )}
     </div>
   );
 }
 
+// exemplo no campo vazio: mostra o padrão antes de digitar
+const EXEMPLO_CAMPO: Record<string, string> = { 'advogado.oab': '123456/SP', valor_causa: '1.000 ou mil reais' };
+
+// embaixo do campo: o padrão (OAB número/UF, valor com extenso) e, na OAB, "Usar OAB cadastrada" (Minha conta)
+function AjudaCampo({ chave, oabCadastrada, atual, onUsar }: { chave: string; oabCadastrada: string | null; atual: string; onUsar: (v: string) => void }) {
+  if (chave === 'advogado.oab') {
+    const igual = !!oabCadastrada && padronizarCampo(chave, atual) === oabCadastrada;
+    return (
+      <div className="mt-1 space-y-1">
+        <p className="text-[11px] text-neutral-500">OAB (número/UF), ex.: 123456/SP. Pode digitar “11111111 rj” ou “11111111 Rio de Janeiro”.</p>
+        {oabCadastrada && !igual && (
+          <button type="button" onClick={() => onUsar(oabCadastrada)} className="inline-flex items-center gap-1 rounded-full border border-black/10 bg-white px-2.5 py-1 text-[11px] font-medium text-[#1c2026] hover:border-[#e07a5f] cursor-pointer">
+            <CheckCircle2 className="h-3 w-3 text-[#2f8f6d]" /> Usar OAB cadastrada ({oabCadastrada})
+          </button>
+        )}
+      </div>
+    );
+  }
+  if (chave === 'valor_causa' || /(^|\.)valor(_|$)/.test(chave)) {
+    return <p className="mt-1 text-[11px] text-neutral-500">Vai com o extenso: “1000”, “1.000” ou “mil reais” viram R$ 1.000 (um mil reais).</p>;
+  }
+  return null;
+}
+
 // preencher o campo ali mesmo, logo abaixo do destaque amarelo
-function PopoverCampo({ chave, vezes, inicial, x, y, onAplicar, onFechar }: { chave: string; vezes: number; inicial?: string; x: number; y: number; onAplicar: (v: string) => void; onFechar: () => void }) {
+function PopoverCampo({ chave, vezes, inicial, x, y, onAplicar, onFechar, oabCadastrada }: { chave: string; vezes: number; inicial?: string; x: number; y: number; onAplicar: (v: string) => void; onFechar: () => void; oabCadastrada: string | null }) {
   const [valor, setValor] = useState(inicial ?? '');
   return (
     <div className="fixed z-50 w-80 rounded-2xl border border-black/10 bg-white p-3 shadow-xl" style={{ left: Math.max(8, x), top: Math.min(y, window.innerHeight - 140) }}>
@@ -848,16 +877,17 @@ function PopoverCampo({ chave, vezes, inicial, x, y, onAplicar, onFechar }: { ch
         <button type="button" onClick={onFechar} aria-label="Fechar" className="rounded-full p-1 hover:bg-[#f3f1ec] cursor-pointer"><X className="w-3.5 h-3.5" /></button>
       </div>
       <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); onAplicar(valor); }}>
-        <input autoFocus onFocus={(e) => e.currentTarget.select()} value={valor} onChange={(e) => setValor(e.target.value)} placeholder="Digite e tecle Enter" className={campoCls} />
+        <input autoFocus onFocus={(e) => e.currentTarget.select()} value={valor} onChange={(e) => setValor(e.target.value)} placeholder={EXEMPLO_CAMPO[chave] ?? 'Digite e tecle Enter'} className={campoCls} />
         <button type="submit" className={botaoPrimario} disabled={!valor.trim()}>OK</button>
       </form>
+      <AjudaCampo chave={chave} oabCadastrada={oabCadastrada} atual={valor} onUsar={onAplicar} />
       <p className="mt-1.5 text-[11px] text-neutral-500">Troca {vezes > 1 ? `os ${vezes} lugares` : 'o lugar'} deste campo.{padronizarCampo(chave, valor) !== valor.replace(/\s+/g, ' ').trim() && valor.trim() ? <> Vai como <b className="text-[#1c2026]">{padronizarCampo(chave, valor)}</b>.</> : null}</p>
     </div>
   );
 }
 
 // campo já preenchido: mostra o valor atual e deixa trocar em todos os lugares (sempre no padrão do campo)
-function LinhaPreenchido({ chave, valor, vezes, onAplicar, onIr }: { chave: string; valor: string; vezes: number; onAplicar: (chave: string, v: string) => void; onIr: (chave: string) => void }) {
+function LinhaPreenchido({ chave, valor, vezes, onAplicar, onIr, oabCadastrada }: { chave: string; valor: string; vezes: number; onAplicar: (chave: string, v: string) => void; onIr: (chave: string) => void; oabCadastrada: string | null }) {
   const [novo, setNovo] = useState(valor);
   useEffect(() => { setNovo(valor); }, [valor]);
   const final = padronizarCampo(chave, novo);
@@ -874,13 +904,14 @@ function LinhaPreenchido({ chave, valor, vezes, onAplicar, onIr }: { chave: stri
         <button type="button" className={botaoSecundario} disabled={!mudou} onClick={aplicar}>Trocar</button>
       </div>
       {mudou && final !== novo.replace(/\s+/g, ' ').trim() && <p className="text-[11px] text-neutral-500">Vai como <b className="text-[#1c2026]">{final}</b></p>}
+      <AjudaCampo chave={chave} oabCadastrada={oabCadastrada} atual={valor} onUsar={(v) => onAplicar(chave, v)} />
     </div>
   );
 }
 
-function PainelCampos({ campos, preenchidos, processo, cliente, podePreencherDoProcesso, onAplicar, onAplicarTodos, onIr, onPreencherDoProcesso }: {
+function PainelCampos({ campos, preenchidos, processo, cliente, podePreencherDoProcesso, onAplicar, onAplicarTodos, onIr, onPreencherDoProcesso, oabCadastrada }: {
   campos: Array<{ chave: string; vezes: number }>; preenchidos: Array<{ chave: string; valor: string; vezes: number }>;
-  processo: string | null; cliente: string | null; podePreencherDoProcesso: boolean;
+  processo: string | null; cliente: string | null; podePreencherDoProcesso: boolean; oabCadastrada: string | null;
   onAplicar: (chave: string, v: string) => void; onAplicarTodos: (valores: Record<string, string>) => void; onIr: (chave: string) => void; onPreencherDoProcesso: () => void;
 }) {
   const [valores, setValores] = useState<Record<string, string>>({});
@@ -904,10 +935,11 @@ function PainelCampos({ campos, preenchidos, processo, cliente, podePreencherDoP
               <div className="flex gap-1.5">
                 <input value={valores[chave] ?? ''} onChange={(e) => setValores((v) => ({ ...v, [chave]: e.target.value }))}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && (valores[chave] ?? '').trim()) { e.preventDefault(); onAplicar(chave, valores[chave]); setValores((v) => ({ ...v, [chave]: '' })); } }}
-                  placeholder={`{{${chave}}}`} className={campoCls} />
+                  placeholder={EXEMPLO_CAMPO[chave] ?? `{{${chave}}}`} className={campoCls} />
                 <button type="button" className={botaoSecundario} disabled={!(valores[chave] ?? '').trim()}
                   onClick={() => { onAplicar(chave, valores[chave]); setValores((v) => ({ ...v, [chave]: '' })); }}>Trocar</button>
               </div>
+              <AjudaCampo chave={chave} oabCadastrada={oabCadastrada} atual={valores[chave] ?? ''} onUsar={(v) => onAplicar(chave, v)} />
             </div>
           ))}
           <button type="submit" className={botaoPrimario} disabled={!algum}>Trocar todos os preenchidos</button>
@@ -916,7 +948,7 @@ function PainelCampos({ campos, preenchidos, processo, cliente, podePreencherDoP
       {preenchidos.length > 0 && (
         <div className="space-y-2.5 border-t border-black/[0.06] pt-3">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-400">Já preenchidos · dá para trocar</p>
-          {preenchidos.map((p) => <LinhaPreenchido key={p.chave} {...p} onAplicar={onAplicar} onIr={onIr} />)}
+          {preenchidos.map((p) => <LinhaPreenchido key={p.chave} {...p} onAplicar={onAplicar} onIr={onIr} oabCadastrada={oabCadastrada} />)}
         </div>
       )}
       <button type="button" className={botaoSecundario} disabled={!podePreencherDoProcesso} onClick={onPreencherDoProcesso}>Preencher de novo com os dados do processo</button>

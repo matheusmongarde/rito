@@ -3,6 +3,8 @@
  * substituir, contagem de palavras e data por extenso. Nada aqui transforma texto em HTML.
  */
 
+import { padronizarOab, padronizarValor } from './valor';
+
 // ---------------------------------------------------------------- campos {{...}}
 const CAMPO_GLOBAL = /\{\{\s*([a-z_]+(?:\.[a-z_]+)?)\s*\}\}/g;
 
@@ -144,22 +146,17 @@ export function padronizarCampo(chave: string, bruto: string): string {
       if (digitos.length === 11 && digitos.length === v.replace(/[\s.\-/]/g, '').length) return `${digitos.slice(0, 3)}.${digitos.slice(3, 6)}.${digitos.slice(6, 9)}-${digitos.slice(9)}`;
       if (digitos.length === 14 && digitos.length === v.replace(/[\s.\-/]/g, '').length) return `${digitos.slice(0, 2)}.${digitos.slice(2, 5)}.${digitos.slice(5, 8)}/${digitos.slice(8, 12)}-${digitos.slice(12)}`;
       return v;
-    case 'advogado.oab': {
-      // "sp123456", "123456/sp", "SP 123.456" → "SP 123.456"
-      const m = v.match(/^(?:oab\s*[/-]?\s*)?([a-z]{2})\s*[-/ nº°]*\s*([\d.]+)\s*([a-z])?$/i) || v.match(/^([\d.]+)\s*([a-z])?\s*[-/ ]\s*([a-z]{2})$/i);
-      if (!m) return v.toLocaleUpperCase('pt-BR');
-      const [uf, num, letra] = /^[a-z]/i.test(m[1]) ? [m[1], m[2], m[3]] : [m[3], m[1], m[2]];
-      if (!UFS.has(uf.toLowerCase())) return v.toLocaleUpperCase('pt-BR');
-      const n = num.replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-      return `${uf.toUpperCase()} ${n}${letra ? `-${letra.toUpperCase()}` : ''}`;
-    }
-    case 'valor_causa': {
-      const num = Number(v.replace(/[R$\s.]/g, '').replace(',', '.'));
-      return /^[R$\s\d.,]+$/.test(v) && Number.isFinite(num) ? num.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : v;
-    }
+    case 'advogado.oab':
+      // número/UF, como no monitoramento de intimações: "11111111 rj" ou "11111111 Rio de Janeiro" → "11111111/RJ"
+      return padronizarOab(v);
+    case 'valor_causa':
+      // "1000", "1.000", "mil reais" → "R$ 1.000 (um mil reais)"; "um real" ou "1" → "R$ 1 (um real)"
+      return padronizarValor(v);
     case 'cliente.email':
       return v.toLowerCase();
     default:
+      // outros campos de valor (valor_condenacao, valor_acordo...) seguem o mesmo padrão
+      if (/(^|\.)valor(_|$)/.test(chave)) return padronizarValor(v);
       // nomes de pessoa e de lugar: iniciais maiúsculas quando veio tudo minúsculo ou tudo maiúsculo
       if (/(^|\.)(nome|cidade|comarca|endereco|profissao|estado_civil|nacionalidade)$/.test(chave) && soLetrasIguais(v)) return iniciaisMaiusculas(v);
       return v;

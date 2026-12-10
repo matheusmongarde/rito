@@ -29,6 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import { ErroApi, type SessaoRito } from '../lib/api';
+import { padronizarOab } from '../lib/pecas/valor';
 import {
   ajustesApi,
   contaApi,
@@ -418,7 +419,7 @@ function SeusDados({ sessao, onSessao }: { sessao: SessaoRito; onSessao?: (s: Se
     const dados: Parameters<typeof contaApi.atualizar>[0] = {};
     if (nome.trim() !== usuario.nome) dados.nome = nome.trim();
     if (telefone.trim() !== (usuario.telefone || '')) dados.telefone = telefone.trim();
-    if (oab.trim() !== (usuario.oab || '')) dados.oab = oab.trim();
+    if (oab.trim() !== (usuario.oab || '')) dados.oab = padronizarOab(oab.trim());
     if (foto !== undefined) dados.foto = foto;
     if (ehDono && escritorio.trim() !== conta.nome) dados.escritorio = escritorio.trim();
     if (trocaEmail) {
@@ -470,8 +471,9 @@ function SeusDados({ sessao, onSessao }: { sessao: SessaoRito; onSessao?: (s: Se
             <input type="tel" maxLength={30} autoComplete="tel" value={telefone} onChange={(e) => setTelefone(e.target.value)} className={CLASSE_INPUT} />
           </div>
           <div>
-            <Rotulo>OAB</Rotulo>
-            <input maxLength={20} value={oab} onChange={(e) => setOab(e.target.value)} className={CLASSE_INPUT} />
+            <Rotulo>OAB (número/UF)</Rotulo>
+            <input maxLength={40} value={oab} placeholder="123456/SP" onChange={(e) => setOab(e.target.value)} onBlur={() => setOab((v) => padronizarOab(v))} className={CLASSE_INPUT} />
+            <p className="mt-1 text-[11px] text-neutral-500">Número/UF, ex.: 123456/SP. Pode digitar “11111111 rj” ou “11111111 Rio de Janeiro”: vira 11111111/RJ. Ela aparece nas petições como “Usar OAB cadastrada”.</p>
           </div>
           {ehDono && (
             <div className="sm:col-span-2">

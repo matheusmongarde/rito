@@ -8,6 +8,7 @@
 import crypto from 'node:crypto';
 import { banco, bancoAberto, query, linha, linhas, transacao } from './db.js';
 import { falha, texto, opcao, inteiro, verificarSetupTokenCadastro } from './http.js';
+import { padronizarOab } from './oab.js';
 
 export const PAPEIS = {
   dono: { rotulo: 'Advogado(a) responsável', juridico: true, advogado: true, admin: true },
@@ -199,7 +200,7 @@ export async function rotasAuth(req, res, caminho, corpo) {
     const nome = texto(corpo.nome, { campo: 'seu nome', max: 120, obrigatorio: true });
     const mail = email(corpo.email);
     const senha = validarSenha(corpo.senha);
-    const oab = texto(corpo.oab, { campo: 'a OAB', max: 20 });
+    const oab = padronizarOab(texto(corpo.oab, { campo: 'a OAB', max: 40 })) || null;
     const hash = await hashSenha(senha);
     const cliente = await banco().connect();
     let usuario;
@@ -255,7 +256,7 @@ export async function rotasConta(req, caminho, corpo, u) {
   if (caminho === '/api/eu' && req.method === 'PATCH') {
     const mudar = {};
     if (corpo.nome !== undefined) mudar.nome = texto(corpo.nome, { campo: 'o nome', max: 120, obrigatorio: true });
-    if (corpo.oab !== undefined) mudar.oab = texto(corpo.oab, { campo: 'a OAB', max: 20 }) || null;
+    if (corpo.oab !== undefined) mudar.oab = padronizarOab(texto(corpo.oab, { campo: 'a OAB', max: 40 })).slice(0, 20) || null;
     if (corpo.telefone !== undefined) {
       const t = texto(corpo.telefone, { campo: 'o telefone', max: 30 }) || null;
       if (t && !/^[+\d\s().-]{8,30}$/.test(t)) falha(400, 'Telefone inválido.');
@@ -310,7 +311,7 @@ export async function rotasConta(req, caminho, corpo, u) {
     const papel = opcao(corpo.papel, ['advogado', 'estagiario', 'secretaria'], { campo: 'papel', padrao: 'advogado' });
     // estagiário começa vendo só o que o responsável liberar; advogado, tudo (dá para restringir depois)
     const acesso = opcao(corpo.acesso_processos, ['todos', 'selecionados'], { campo: 'acesso_processos', padrao: papel === 'estagiario' ? 'selecionados' : 'todos' });
-    const oab = texto(corpo.oab, { campo: 'a OAB', max: 20 });
+    const oab = padronizarOab(texto(corpo.oab, { campo: 'a OAB', max: 40 })) || null;
     if (await linha('SELECT 1 FROM usuarios WHERE lower(email) = $1', [mail])) falha(409, 'Já existe uma conta com este e-mail.');
     const provisoria = senhaProvisoria();
     const novo = await linha(`INSERT INTO usuarios (conta_id, nome, email, senha_hash, papel, oab, acesso_processos) VALUES ($1, $2, $3, $4, $5, $6, $7)

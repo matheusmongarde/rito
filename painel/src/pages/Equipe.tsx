@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { AlertTriangle, Check, Copy, Plus, Shield, UserCheck, UserX, X } from 'lucide-react';
 import { cargosApi, equipeApi, ErroApi, type Cargo, type MembroEquipe } from '../lib/api';
 import { iniciais, tomAvatar } from '../lib/format';
+import { padronizarOab } from '../lib/pecas/valor';
 
 import { Botao, Busca, Paginado } from '../ui/kit';
 export function PaginaEquipe({ alvoAcoes, alvoMeio }: { alvoAcoes?: HTMLElement | null; alvoMeio?: HTMLElement | null } = {}) {
@@ -272,11 +273,12 @@ export function PaginaEquipe({ alvoAcoes, alvoMeio }: { alvoAcoes?: HTMLElement 
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-neutral-600 mb-1">OAB (opcional)</label>
+                  <label className="block text-xs font-medium text-neutral-600 mb-1">OAB (número/UF, opcional)</label>
                   <input
                     value={oab}
                     onChange={(e) => setOab(e.target.value)}
-                    placeholder="000000/UF"
+                    onBlur={() => setOab((v) => padronizarOab(v))}
+                    placeholder="123456/SP"
                     className="w-full rounded-2xl border border-black/10 bg-[#faf9f7] px-3 py-2.5 text-sm"
                   />
                 </div>

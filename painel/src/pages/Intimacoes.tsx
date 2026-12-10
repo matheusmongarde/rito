@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { padronizarOab } from '../lib/pecas/valor';
 import {
   AlertTriangle,
   BadgeCheck,
@@ -919,7 +920,7 @@ function AbaOabs({
           <form onSubmit={adicionar} className="flex flex-wrap items-end gap-3">
             <div className="min-w-[180px]">
               <label className={rotuloCls}>OAB (número/UF)</label>
-              <input value={nova} onChange={(e) => setNova(e.target.value)} placeholder="123456/SP" className={campoCls} />
+              <input value={nova} onChange={(e) => setNova(e.target.value)} onBlur={() => setNova((v) => padronizarOab(v))} placeholder="123456/SP" className={campoCls} />
             </div>
             {ehDono && equipe.length > 0 && (
               <div className="min-w-[200px]">

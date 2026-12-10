@@ -5,6 +5,7 @@ import { falha, texto, inteiro, opcao } from './http.js';
 import { exigirJuridico, exigirDono } from './auth.js';
 import { validarDoc, camposPendentes, preencherCampos, dataExtenso, formatarDocumento, gerarDocx, mesclarConfig, validarConfig, CONFIG_PADRAO, FONTES } from './pecas-doc.js';
 import { MODELOS_PADRAO } from './pecas-modelos.js';
+import { padronizarOab } from './oab.js';
 import { importarArquivo } from './pecas-importar.js';
 
 // resposta em arquivo (o servidor envia os bytes em vez de JSON)
@@ -37,7 +38,7 @@ export async function valoresDosCampos(u, { processoId, clienteId } = {}) {
   const v = {
     'escritorio.nome': conta?.nome, 'escritorio.cidade': cfg.cidade || null,
     data: new Date().toLocaleDateString('pt-BR', { timeZone: process.env.APP_TIMEZONE || 'America/Sao_Paulo' }), data_extenso: dataExtenso(),
-    'advogado.nome': eu?.nome, 'advogado.oab': eu?.oab,
+    'advogado.nome': eu?.nome, 'advogado.oab': eu?.oab ? padronizarOab(eu.oab) : null,
     'cliente.nome': c?.nome?.toUpperCase(), 'cliente.documento': c?.cpf_cnpj ? formatarDocumento(c.cpf_cnpj) : null,
     'cliente.endereco': c?.endereco, 'cliente.qualificacao': qualificacao,
     'processo.numero': p?.numero_cnj, 'processo.vara': p?.orgao_julgador ? p.orgao_julgador.toUpperCase() : null,

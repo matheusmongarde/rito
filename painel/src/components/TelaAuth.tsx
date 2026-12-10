@@ -2,6 +2,7 @@
 // Instalação nova, sem nenhum escritório no banco: abre o passo a passo da primeira conta (escritório → você →
 // acesso → quem fez o Rito → revisar). O servidor só aceita esse cadastro enquanto não existe escritório.
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { padronizarOab } from '../lib/pecas/valor';
 import { ArrowLeft, ArrowRight, Building2, CalendarClock, Check, ExternalLink, KeyRound, MessageCircle, ShieldCheck, UserRound, Users } from 'lucide-react';
 import { authApi, ErroApi, type SessaoRito } from '../lib/api';
 import { CONTRIBUIDORES, linkSeguir } from '../lib/pedagio';
@@ -183,8 +184,8 @@ function PrimeiraConta({ onAutenticado }: Props) {
               <input className="k-input" required autoFocus autoComplete="name" maxLength={120} value={nome} onChange={(e) => setNome(e.target.value)} />
             </label>
             <label className="k-campo">
-              <span>OAB (se tiver)</span>
-              <input className="k-input" maxLength={20} value={oab} onChange={(e) => setOab(e.target.value)} />
+              <span>OAB (número/UF, se tiver)</span>
+              <input className="k-input" maxLength={40} value={oab} placeholder="123456/SP" onChange={(e) => setOab(e.target.value)} onBlur={() => setOab((v) => padronizarOab(v))} />
             </label>
           </>
         )}
