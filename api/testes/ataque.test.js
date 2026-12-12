@@ -286,3 +286,18 @@ test('força bruta no login: depois de algumas tentativas, 429 (mesmo com a senh
   const certa = await cru('POST', '/api/auth/entrar', { headers: { 'Content-Type': 'application/json' }, corpo: JSON.stringify({ email: 'ana@ataque.test', senha: 'SenhaForte123' }) });
   assert.equal(certa.status, 429, 'bloqueado continua bloqueado até passar a janela');
 });
+
+test('caractere nulo na busca, no endereço ou num texto do JSON: 400, nunca "Erro interno"', async () => {
+  const cookie = A.cookie();
+  for (const caminho of ['/api/processos?busca=a%00b', '/api/clientes?busca=%00', '/api/clientes/1%00']) {
+    const r = await cru('GET', caminho, { cookie });
+    assert.equal(r.status, 400, `${caminho} devolveu ${r.status}`);
+  }
+  for (const corpo of ['{"nome":"a\\u0000b"}', '{"nome":"Ok","observacoes":"x\\u0000"}', '{"nome\\u0000":"x"}']) {
+    const r = await cru('POST', '/api/clientes', { cookie, headers: { 'Content-Type': 'application/json' }, corpo });
+    assert.equal(r.status, 400, `${corpo} devolveu ${r.status}`);
+  }
+  // a sequência "\u0000" escrita como texto (barra + u, não o byte) continua valendo
+  const ok = await cru('POST', '/api/clientes', { cookie, headers: { 'Content-Type': 'application/json' }, corpo: JSON.stringify({ nome: 'Fulano \\u0000 escrito' }) });
+  assert.equal(ok.status, 201);
+});

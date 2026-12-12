@@ -58,7 +58,11 @@ export async function lerJson(req, limite = LIMITE_CORPO) {
   if (tamanho > limite) falha(413, 'Conteúdo grande demais.');
   if (!tamanho) return {};
   try {
-    const v = JSON.parse(Buffer.concat(partes).toString('utf8'));
+    // caractere nulo (\u0000) num texto ou numa chave: o Postgres recusa o byte e virava 500 "Erro interno"
+    const v = JSON.parse(Buffer.concat(partes).toString('utf8'), (chave, valor) => {
+      if (chave.includes('\0') || (typeof valor === 'string' && valor.includes('\0'))) falha(400, 'Texto com caractere inválido.');
+      return valor;
+    });
     if (!v || typeof v !== 'object' || Array.isArray(v)) falha(400, 'Envie um objeto JSON.');
     return v;
   } catch (e) {

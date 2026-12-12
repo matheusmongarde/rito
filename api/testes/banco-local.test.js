@@ -40,3 +40,29 @@ test('com PG_MAX_CONEXOES no .env, o valor escolhido é respeitado', async () =>
     delete process.env.PG_MAX_CONEXOES;
   }
 });
+
+// O pool fecha a conexão parada há 30 s (idleTimeoutMillis) e descarta a que deu erro. No PGlite a sessão é uma só e
+// continua viva: se a consulta tiver nome fixo, a conexão nova esbarra no "prepared statement ... already exists" e
+// toda tela passa a dar "Erro interno" (o Rito parado meio minuto quebrava).
+async function conexaoNovaNaoQuebra(sql, valor) {
+  assert.equal((await db.query(sql, [valor])).rows[0].n, valor + 1);
+  const c = await db.banco().connect();
+  c.release(true); // igual ao pool fechando a conexão ociosa: a próxima consulta abre outra
+  await new Promise((r) => setTimeout(r, 300)); // o servidor do PGlite solta a conexão antiga (na vida real, 30 s)
+  assert.equal((await db.query(sql, [valor + 10])).rows[0].n, valor + 11);
+}
+
+test('banco local: conexão nova (ociosidade ou erro) não quebra as consultas com "already exists"', async () => {
+  assert.equal(await db.ajustarConexoesDoBancoLocal(), true);
+  await conexaoNovaNaoQuebra('SELECT $1::int + 1 AS n', 1);
+});
+
+test('banco local com PG_MAX_CONEXOES no .env também não quebra', async () => {
+  process.env.PG_MAX_CONEXOES = '1';
+  try {
+    await db.ajustarConexoesDoBancoLocal();
+    await conexaoNovaNaoQuebra('SELECT $1::int + 1 AS n /* com PG_MAX_CONEXOES */', 2);
+  } finally {
+    delete process.env.PG_MAX_CONEXOES;
+  }
+});

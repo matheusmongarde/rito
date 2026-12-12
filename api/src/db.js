@@ -75,15 +75,22 @@ export async function conferirPapelDaAplicacao() {
 // Banco local (npm run banco-local, PGlite) atende uma conexão por vez: com o pool padrão (10), as telas que abrem
 // várias consultas juntas tomam ECONNRESET ("Erro interno"). Sem PG_MAX_CONEXOES no .env, a subida pergunta ao banco
 // quem ele é e, se for o PGlite, usa 1 conexão (o pg-pool lê options.max a cada pedido).
+// O PGlite também tem uma sessão só, que sobrevive às conexões: o pool fecha a conexão parada há 30 s
+// (idleTimeoutMillis) e descarta a que deu erro, e a conexão nova esbarrava nas consultas preparadas da anterior
+// ("prepared statement ... already exists": o Rito parado meio minuto passava a dar "Erro interno" em toda tela).
+// Por isso, no banco local as consultas vão sem nome (query()), com ou sem PG_MAX_CONEXOES no .env.
+let bancoLocal = false;
 export async function ajustarConexoesDoBancoLocal() {
-  if (!pool || String(process.env.PG_MAX_CONEXOES ?? '').trim()) return false;
+  if (!pool) return false;
   const { rows: [r] } = await pool.query('SELECT version() AS v');
   if (!/PGlite|emscripten/i.test(r?.v || '')) return false;
+  bancoLocal = true;
+  if (String(process.env.PG_MAX_CONEXOES ?? '').trim()) return false; // o valor escolhido no .env é respeitado
   pool.options.max = 1;
   console.log('Banco local (PGlite): usando 1 conexão.');
   return true;
 }
-export async function fecharBanco() { if (pool) { const p = pool; pool = null; await p.end(); } }
+export async function fecharBanco() { bancoLocal = false; if (pool) { const p = pool; pool = null; await p.end(); } }
 
 const contexto = new AsyncLocalStorage();
 export const ctx = () => contexto.getStore() || null;
@@ -148,7 +155,8 @@ function nomeDaConsulta(sql) {
 export function query(sql, params = []) {
   const c = ctx();
   if (c?.liberado) throw new Error('Consulta fora do contexto da conta (a conexão já foi devolvida ao pool).');
-  const nome = params.length && process.env.DB_SEM_PREPARO !== '1' ? nomeDaConsulta(sql) : null;
+  // banco local (PGlite): sem nome, para a conexão nova não esbarrar nas consultas da anterior (ajustarConexoesDoBancoLocal)
+  const nome = params.length && !bancoLocal && process.env.DB_SEM_PREPARO !== '1' ? nomeDaConsulta(sql) : null;
   return (c?.cliente || banco()).query(nome ? { name: nome, text: sql, values: params } : sql, params);
 }
 export const linhas = async (sql, params) => (await query(sql, params)).rows;

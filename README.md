@@ -248,7 +248,7 @@ marca/            Símbolo, mascote e cores
 
 ### Segurança testada
 
-A cada PR, o GitHub roda os **307 testes** e o build do painel. Entre eles:
+A cada PR, o GitHub roda os **314 testes** e o build do painel. Entre eles:
 
 | Teste | O que confere |
 | --- | --- |
@@ -258,16 +258,52 @@ A cada PR, o GitHub roda os **307 testes** e o build do painel. Entre eles:
 | [`segredos.test.js`](api/testes/segredos.test.js) | Chaves de API cifradas por escritório (copiada para outro escritório, não abre) e troca da chave mestra. |
 | [`backup.test.js`](api/testes/backup.test.js) | Backup e restauração de ponta a ponta. |
 
-Achou uma falha de segurança? **Não abra issue pública:** siga o [SECURITY.md](./SECURITY.md).
+#### Auditoria com ferramentas de segurança
 
-#### Vai subir o Rito numa VPS? Proteja o escritório! 🛡️
+Além dos testes, o Rito foi atacado **sem login**, **com login** (dona e estagiário, com um escritório tentando ler
+o outro), **pelas conversas do WhatsApp** (mensagem com script aberta num Chrome de verdade), **com
+arquivos maliciosos** e **pela internet, atrás do Cloudflare**, montado como no [INSTALAR.md](./INSTALAR.md).
+
+| Ferramenta | Resultado |
+| --- | --- |
+| [gitleaks](https://github.com/gitleaks/gitleaks) | Nenhum segredo no histórico. |
+| [Trivy](https://github.com/aquasecurity/trivy) e `npm audit` | 0 vulnerabilidades nas dependências. |
+| [Semgrep](https://github.com/semgrep/semgrep), [CodeQL](https://github.com/github/codeql) e [njsscan](https://github.com/ajinabraham/njsscan) | Nenhuma falha explorável no código. |
+| [zizmor](https://github.com/zizmorcore/zizmor) | Actions do GitHub fixadas por hash (corrigido). |
+| [sqlmap](https://github.com/sqlmapproject/sqlmap) | Nenhuma injeção de SQL. |
+| [Nuclei](https://github.com/projectdiscovery/nuclei) e [OWASP ZAP](https://github.com/zaproxy/zaproxy) | CSP e `nosniff` no Caddy (corrigido); o resto, falso positivo. |
+| Mais de 130 ataques manuais | Nenhum dado vazado entre escritórios, nenhum script executado, nenhum cargo virou dono. |
+
+Tudo o que foi testado, como foi testado e o resultado de cada um está no **[AUDITORIA.md](./AUDITORIA.md)**.
+
+Achou uma falha de segurança? Confira antes o [AUDITORIA.md](./AUDITORIA.md). Se for nova, **não abra issue
+pública:** siga o [SECURITY.md](./SECURITY.md).
+
+#### Vai subir o Rito? Proteja o escritório! 🛡️
 
 Os testes garantem o **código**. O **servidor** é com você:
 
 1. **Mantenha o Node.js e o sistema atualizados.**
 2. **Use HTTPS com domínio** e senha forte na conta do responsável.
-3. **Feche as portas** que não precisam ficar abertas: deixe só a 443 (e a do SSH, de preferência com chave).
+3. **Feche as portas** que não precisam ficar abertas: deixe só a 443 (e a do SSH, de preferência com chave). Atrás
+   do Cloudflare, a 443 fica aberta só para os endereços dele (passo a passo no [INSTALAR.md](./INSTALAR.md)).
 4. **Faça backup todo dia** e guarde a `RITO_CHAVE_BACKUP` fora do servidor.
+
+**No Cloudflare**, ligue também:
+
+- **SSL/TLS:** **Sempre usar HTTPS** e TLS mínimo **1.2**.
+- **Segurança › WAF › Regras gerenciadas:** deixe a regra grátis do Cloudflare ligada. No nosso teste ela barrou o
+  Log4Shell sozinha.
+- **Verificação de integridade do navegador** ligada. No nosso teste ela barrou o sqlmap.
+- **Limite de taxa** (o plano grátis dá 1 regra): no caminho `/api/auth/entrar`, até **10 pedidos em 10 segundos por
+  IP**, senão bloqueia. Soma com o limite que o Rito já tem.
+- **Não ligue o Bot Fight Mode:** ele pode barrar o webhook da Meta (WhatsApp) e o coletor, e no plano grátis não dá
+  para abrir exceção.
+- **IP real de quem acessa:** faça o ajuste do Cloudflare que está no [INSTALAR.md](./INSTALAR.md) (`TRUST_PROXY=2` e,
+  na VPS, os endereços do Cloudflare no Caddy). Sem ele, uma pessoa sozinha trava o login do escritório inteiro.
+  Testamos com e sem o ajuste.
+
+Não sabe fazer? **Chame um profissional de infraestrutura ou segurança.** Dado de cliente de advocacia é sigiloso.
 
 > ⚠️ Teste a segurança **só do seu próprio servidor**. Testar sistema de outra pessoa sem autorização é crime
 > (Lei 12.737/2012).

@@ -173,6 +173,10 @@ export async function tratar(req, res) {
   } catch {
     return enviar(res, 400, { erro: 'Endereço inválido.' }); // ex.: "GET //[" (sem isso, derrubava o processo)
   }
+  // caractere nulo no endereço ou na busca (%00): o Postgres recusa o byte e virava 500 "Erro interno"
+  if (/%00/.test(url.pathname) || [...url.searchParams].some(([k, v]) => k.includes('\0') || v.includes('\0'))) {
+    return enviar(res, 400, { erro: 'Texto com caractere inválido.' });
+  }
   // Registro das recusas nas telas sensíveis (login, credencial do PJe, coletor, MNI): rota, código, motivo e usuário.
   // Nunca o corpo (senha, CPF, certificado) nem o e-mail. Sem isso, "o advogado tentou e não foi" não deixava rastro.
   if (/^\/api\/(auth|mni|coletor|tokens|processos\/\d+\/mni)/.test(caminho)) {

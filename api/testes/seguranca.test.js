@@ -108,3 +108,17 @@ test('geradores fictícios do seed produzem CPF, CNPJ e CNJ estruturalmente vál
   assert.equal(lido.erro, undefined);
   assert.equal(lido.tribunal, 'tjsp');
 });
+
+test('CSP da landing no INSTALAR.md tem o hash do script inline de landing/index.html', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { createHash } = await import('node:crypto');
+  const raiz = new URL('../../', import.meta.url);
+  const html = readFileSync(new URL('landing/index.html', raiz), 'utf8');
+  const instalar = readFileSync(new URL('INSTALAR.md', raiz), 'utf8');
+  const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  assert.ok(inline.length >= 1);
+  for (const s of inline) {
+    const hash = `'sha256-${createHash('sha256').update(s).digest('base64')}'`;
+    assert.ok(instalar.includes(hash), `script inline da landing mudou: troque o hash da CSP no INSTALAR.md por ${hash}`);
+  }
+});

@@ -132,11 +132,19 @@ painel.seuescritorio.com.br {
 	}
 
 	handle_path /landing/* {
+		header {
+			Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-Du+OJKJSbdUgz5nrHeWWINvez6XKDDU/tyj/5c2uvwo='; style-src 'self'; img-src 'self' data: https:; connect-src 'self' https:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			X-Content-Type-Options "nosniff"
+		}
 		root * /opt/rito/app/landing
 		file_server
 	}
 
 	handle {
+		header {
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-src 'self' blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			X-Content-Type-Options "nosniff"
+		}
 		root * /opt/rito/app/painel/dist
 		try_files {path} /index.html
 		file_server
@@ -147,6 +155,33 @@ painel.seuescritorio.com.br {
 ```sh
 sudo systemctl reload caddy
 ```
+
+#### Com o proxy do Cloudflare (nuvem laranja) na frente da VPS
+
+Sem este ajuste, o Rito enxerga o IP do Cloudflare no lugar do IP de quem acessa: todo mundo vira "um IP só" e
+qualquer pessoa trava o login do escritório inteiro com umas 30 tentativas erradas. Testado: acontece, e o ajuste
+resolve.
+
+1. No começo do `/etc/caddy/Caddyfile`, antes de `painel.seuescritorio.com.br {`, ponha os endereços do Cloudflare
+   (lista oficial em [cloudflare.com/ips](https://www.cloudflare.com/ips/)):
+
+```caddy
+{
+	servers {
+		trusted_proxies static \
+			173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 \
+			108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 \
+			162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 \
+			2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+	}
+}
+```
+
+2. No `/opt/rito/app/api/.env`, troque `TRUST_PROXY=1` por `TRUST_PROXY=2` (o Cloudflare e o Caddy ficam na frente
+   da API).
+3. Recarregue: `sudo systemctl reload caddy && sudo systemctl restart rito`.
+4. No firewall da VPS, deixe a porta 443 aberta **só para esses mesmos endereços**. Senão, quem descobrir o IP da VPS
+   entra direto e pula o Cloudflare.
 
 ### Opção B: no computador do escritório, com Cloudflare Tunnel
 
@@ -185,11 +220,19 @@ http://:8080 {
 	}
 
 	handle_path /landing/* {
+		header {
+			Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-Du+OJKJSbdUgz5nrHeWWINvez6XKDDU/tyj/5c2uvwo='; style-src 'self'; img-src 'self' data: https:; connect-src 'self' https:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			X-Content-Type-Options "nosniff"
+		}
 		root * /opt/rito/app/landing
 		file_server
 	}
 
 	handle {
+		header {
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-src 'self' blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			X-Content-Type-Options "nosniff"
+		}
 		root * /opt/rito/app/painel/dist
 		try_files {path} /index.html
 		file_server
